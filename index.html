@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NguyenThiKimNgan</title>
+    <style>
+        /* 全局基础重置 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #ffffff;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* 华丽的加载界面 */
+        #loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1.2s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .heart-spinner {
+            position: relative;
+            width: 80px;
+            height: 80px;
+            animation: loader-pulse 1.2s infinite cubic-bezier(0.215, 0.610, 0.355, 1);
+            margin-bottom: 24px;
+        }
+
+        .heart-spinner::before,
+        .heart-spinner::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            width: 52px;
+            height: 80px;
+            border-radius: 50px 50px 0 0;
+            background: linear-gradient(135deg, #ff0055, #0088ff);
+            box-shadow: 0 0 25px rgba(255, 0, 85, 0.7);
+        }
+
+        .heart-spinner::before {
+            left: 40px;
+            transform: rotate(-45deg);
+            transform-origin: 0 100%;
+        }
+
+        .heart-spinner::after {
+            left: 0;
+            transform: rotate(45deg);
+            transform-origin: 100% 100%;
+        }
+
+        @keyframes loader-pulse {
+            0% { transform: scale(0.9); }
+            35% { transform: scale(1.12); }
+            45% { transform: scale(1.0); }
+            70% { transform: scale(1.15); }
+            100% { transform: scale(0.9); }
+        }
+
+        #loader p {
+            font-size: 15px;
+            letter-spacing: 5px;
+            color: #ff007f;
+            text-shadow: 0 0 15px rgba(255, 0, 127, 0.6);
+            animation: text-glow 2.0s infinite ease-in-out alternate;
+        }
+
+        @keyframes text-glow {
+            0% { text-shadow: 0 0 5px rgba(255, 0, 127, 0.3); opacity: 0.5; }
+            100% { text-shadow: 0 0 20px rgba(255, 0, 127, 1); opacity: 1; }
+        }
+
+        /* 磨砂玻璃控制面板 */
+        .gui-panel {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            z-index: 10;
+            width: 330px;
+            max-height: calc(100vh - 48px);
+            overflow-y: auto;
+            background: rgba(10, 10, 18, 0.65);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+            transform-origin: top right;
+        }
+
+        /* 滚动条美化 */
+        .gui-panel::-webkit-scrollbar {
+            width: 4px;
+        }
+        .gui-panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 2px;
+        }
+
+        .gui-panel.collapsed {
+            transform: scale(0.0) translate(60px, -60px);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* 折叠展开按钮 */
+        .toggle-btn {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            z-index: 11;
+            width: 48px;
+            height: 48px;
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 0, 127, 0.5);
+            box-shadow: 0 0 20px rgba(255, 0, 127, 0.4);
+        }
+
+        .toggle-btn svg {
+            width: 22px;
+            height: 22px;
+            fill: #ffffff;
+        }
+
+        .gui-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 22px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 14px;
+        }
+
+        .gui-title {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            background: linear-gradient(90deg, #ff007f, #0088ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .close-gui-btn {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.4);
+            cursor: pointer;
+            font-size: 13px;
+            transition: color 0.3s;
+        }
+
+        .close-gui-btn:hover {
+            color: #ffffff;
+        }
+
+        .control-group {
+            margin-bottom: 16px;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: rgba(255, 255, 255, 0.55);
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        .control-value {
+            color: #00c8ff;
+            font-weight: 500;
+        }
+
+        /* 华丽高科技滑块 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.08);
+            outline: none;
+            transition: background 0.3s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #ff007f;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(255, 0, 127, 0.8);
+            transition: transform 0.1s, background-color 0.3s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+            background: #ff3399;
+        }
+
+        /* 底座类滑块特别色 */
+        .nebula-slider::-webkit-slider-thumb {
+            background: #0088ff !important;
+            box-shadow: 0 0 10px rgba(0, 136, 255, 0.8) !important;
+        }
+        .nebula-slider::-webkit-slider-thumb:hover {
+            background: #33a3ff !important;
+        }
+
+        /* 复选框样式 */
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-size: 12.5px;
+            color: rgba(255, 255, 255, 0.75);
+        }
+
+        .checkbox-container input {
+            display: none;
+        }
+
+        .custom-checkbox {
+            width: 16px;
+            height: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 4px;
+            margin-right: 10px;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .checkbox-container:hover .custom-checkbox {
+            border-color: #ff007f;
+        }
+
+        .checkbox-container input:checked + .custom-checkbox {
+            background-color: #ff007f;
+            border-color: #ff007f;
+            box-shadow: 0 0 8px rgba(255, 0, 127, 0.5);
+        }
+
+        .checkbox-container input:checked + .custom-checkbox::after {
+            content: "✓";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        /* 底部艺术字信息 */
+        .footer-info {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .footer-info h1 {
+            font-size: 22px;
+            font-weight: 300;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            background: linear-gradient(90deg, #ffffff, rgba(255, 255, 255, 0.35));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .footer-info p {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.35);
+            letter-spacing: 1.5px;
+        }
+
+        .tip-hint {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.25);
+            z-index: 10;
+            pointer-events: none;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+
+        /* 右下角优雅署名 */
+        .signature {
+            position: absolute;
+            bottom: 26px;
+            right: 28px;
+            z-index: 10;
+            pointer-events: none;
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+        }
+
+        .signature .sig-label {
+            font-size: 10px;
+            letter-spacing: 4px;
+            color: rgba(255, 255, 255, 0.4);
+            text-transform: uppercase;
+        }
+
+        .signature .sig-name {
+            font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive;
+            font-size: 30px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #ff5e8a, #b86bff, #62d0ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 12px rgba(255, 94, 138, 0.5));
+            animation: sig-glow 3.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes sig-glow {
+            0% { filter: drop-shadow(0 0 8px rgba(255, 94, 138, 0.35)); }
+            50% { filter: drop-shadow(0 0 16px rgba(184, 107, 255, 0.6)); }
+            100% { filter: drop-shadow(0 0 14px rgba(98, 208, 255, 0.55)); }
+        }
+
+        @media (max-width: 768px) {
+            .signature .sig-name { font-size: 22px; }
+            .tip-hint { display: none; }
+        }
+
+        /* 华丽的主题预设按钮 */
+        .color-presets {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .preset-btn {
+            flex: 1;
+            padding: 7px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .preset-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .preset-btn.active {
+            border-color: #ff007f;
+            background: rgba(255, 0, 127, 0.15);
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(255, 0, 127, 0.3);
+        }
+    </style>
+
+    <!-- 借助 Import Map 完美加载最新版 Three.js，无环境打包负担 -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <!-- 加载转圈圈过度界面 -->
+    <div id="loader">
+        <div class="heart-spinner"></div>
+        <p>Nananananana...</p>
+    </div>
+
+    <!-- WebGL 画布容器 -->
+    <div id="canvas-container"></div>
+
+    <!-- 侧边控制面板 -->
+    <div class="gui-panel" id="guiPanel">
+        <div class="gui-header">
+            <span class="gui-title">设置</span>
+            <button class="close-gui-btn" id="closeGui">隐藏</button>
+        </div>
+
+        <!-- 1. 心房纤维流速 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>心房纤维流速</span>
+                <span class="control-value" id="heartFlowSpeedVal">0.05</span>
+            </div>
+            <input type="range" id="heartFlowSpeed" min="0.0" max="0.15" step="0.005" value="0.05">
+        </div>
+
+        <!-- 2. 心跳频率 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>心跳频率</span>
+                <span class="control-value" id="pulseFreqVal">1.25 Hz</span>
+            </div>
+            <input type="range" id="pulseFreq" min="0.2" max="3.0" step="0.05" value="1.25">
+        </div>
+
+        <!-- 3. 心跳幅度 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>心跳搏动幅度</span>
+                <span class="control-value" id="pulseIntensityVal">0.20</span>
+            </div>
+            <input type="range" id="pulseIntensity" min="0.0" max="0.5" step="0.01" value="0.20">
+        </div>
+
+        <!-- 4. 心肌纤维抖动 (Warp) -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>心肌纤维抖动</span>
+                <span class="control-value" id="warpIntensityVal">0.35</span>
+            </div>
+            <input type="range" id="warpIntensity" min="0.0" max="0.8" step="0.02" value="0.35">
+        </div>
+
+        <!-- 5. 粒子尺寸 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>粒子渲染尺寸</span>
+                <span class="control-value" id="particleSizeVal">1.4</span>
+            </div>
+            <input type="range" id="particleSize" min="0.4" max="4.0" step="0.1" value="1.4">
+        </div>
+
+        <!-- 6. 星云底座涌动 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>星云底座涌动</span>
+                <span class="control-value" id="nebulaWarpVal">0.60</span>
+            </div>
+            <input type="range" class="nebula-slider" id="nebulaWarp" min="0.0" max="1.5" step="0.05" value="0.60">
+        </div>
+
+        <!-- 7. 星云自转速度 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>星云自转速度</span>
+                <span class="control-value" id="nebulaRotationVal">1.0</span>
+            </div>
+            <input type="range" class="nebula-slider" id="nebulaRotation" min="0.0" max="3.0" step="0.1" value="1.0">
+        </div>
+
+        <!-- 8. 能量柱流速 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>能量汇聚速度</span>
+                <span class="control-value" id="columnSpeedVal">0.22</span>
+            </div>
+            <input type="range" class="nebula-slider" id="columnSpeed" min="0.0" max="0.6" step="0.02" value="0.22">
+        </div>
+
+        <!-- 9. 辉光强度 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>辉光强度 (Bloom)</span>
+                <span class="control-value" id="bloomStrengthVal">0.85</span>
+            </div>
+            <input type="range" id="bloomStrength" min="0.0" max="3.0" step="0.05" value="0.85">
+        </div>
+
+        <!-- 10. 辉光扩散 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>辉光扩散 (Radius)</span>
+                <span class="control-value" id="bloomRadiusVal">0.55</span>
+            </div>
+            <input type="range" id="bloomRadius" min="0.0" max="2.0" step="0.05" value="0.55">
+        </div>
+
+        <!-- 彩虹绚烂度 -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>彩虹流动绚烂度</span>
+                <span class="control-value" id="rainbowVal">0.70</span>
+            </div>
+            <input type="range" id="rainbow" min="0.0" max="1.0" step="0.05" value="0.7">
+        </div>
+
+        <!-- 11. 主题切换 -->
+        <div class="control-group" style="margin-top: 24px;">
+            <div class="control-label">
+                <span>星轨色彩主题</span>
+            </div>
+            <div class="color-presets">
+                <button class="preset-btn active" data-preset="cosmic">霓虹宇宙</button>
+                <button class="preset-btn" data-preset="aurora">极光幽蓝</button>
+                <button class="preset-btn" data-preset="gold">至臻鎏金</button>
+            </div>
+        </div>
+
+        <!-- 12. 自转观赏模式 -->
+        <div class="control-group" style="margin-top: 24px; margin-bottom: 0;">
+            <label class="checkbox-container">
+                <input type="checkbox" id="autoRotate" checked>
+                <div class="custom-checkbox"></div>
+                <span>自转巡航观赏模式</span>
+            </label>
+        </div>
+    </div>
+
+    <!-- 悬浮调出面板按钮 -->
+    <div class="toggle-btn" id="openGuiBtn" style="display: none;">
+        <svg viewBox="0 0 24 24">
+            <path d="M19.43 12.98c.04-.32.07-.64.04-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49.85c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C13.82 2.11 13.6 2 13.33 2h-4c-.27 0-.49.11-.53.38l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-.85c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.04.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-.85c.52.4 1.08.73 1.69.98l.38 2.65c.03.27.25.38.53.38h4c.27 0 .49-.11.53-.38l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49.85c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/>
+        </svg>
+    </div>
+
+    <!-- 底部信息 -->
+    <div class="footer-info">
+        <h1>Na &#10084; Na</h1>
+        <p>金银</p>
+    </div>
+
+    <div class="tip-hint">
+        By Yihe
+    </div>
+
+    <!-- 右下角署名 -->
+    <div class="signature">
+        <span class="sig-label">FOR</span>
+        <span class="sig-name">Nguyen Thi Kim Ngan</span>
+    </div>
+
+    <!-- 业务核心脚本 -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // ==========================================
+        // 核心粒子数常数设定 (极高密度，液态流体质感)
+        // ==========================================
+        const TOTAL_HEART_PARTICLES = 80000;
+        const TOTAL_NEBULA_PARTICLES = 80000;
+        const TOTAL_COLUMN_PARTICLES = 30000; // 连接星云与心脏的上升气旋能量柱
+
+        // 全局动态状态管理器
+        const state = {
+            heartFlowSpeed: 0.05,     // 粒子沿心肌纤维流动的速度
+            pulseFreq: 1.25,          // 心脏舒张搏动频率
+            pulseIntensity: 0.20,     // 心脏舒张幅度
+            warpIntensity: 0.35,      // 心脏 3D FBM 湍流强度
+            particleSize: 1.4,        // 基础粒子发光尺寸（细沙颗粒）
+            nebulaWarp: 0.60,         // 星云底座三维重力波涌动幅度
+            nebulaRotation: 1.0,      // 星云自旋速度
+            columnSpeed: 0.22,        // 能量气旋柱自下而上注入的速度
+            bloomStrength: 0.85,      // 辉光能量
+            bloomRadius: 0.55,        // 辉光漫延半径
+            rainbow: 0.7,             // 彩虹流动绚烂度 (0=保持主题原色, 1=纯彩虹)
+            autoRotate: true,         // 自转赏析模式
+            theme: 'cosmic'           // 当前色彩预设：cosmic(霓虹宇宙), aurora(极光), gold(鎏金)
+        };
+
+        // 完美匹配原图色彩感觉的主题配置
+        const themes = {
+            cosmic: {
+                heartPrimary: new THREE.Color('#d61e52'),     // 深玫瑰绯红（贴近参考图的暗红心）
+                heartSecondary: new THREE.Color('#ff5e8a'),   // 柔粉高光
+                nebulaPrimary: new THREE.Color('#1140ff'),    // 深邃靛蓝
+                nebulaSecondary: new THREE.Color('#bfe6ff')   // 冰蓝白高光
+            },
+            aurora: {
+                heartPrimary: new THREE.Color('#00ffbb'),     // 极光青绿
+                heartSecondary: new THREE.Color('#00ff55'),   // 荧光浅绿
+                nebulaPrimary: new THREE.Color('#5500aa'),    // 魅惑幽紫
+                nebulaSecondary: new THREE.Color('#ff88ff')   // 梦幻淡粉紫
+            },
+            gold: {
+                heartPrimary: new THREE.Color('#ff7700'),     // 琥珀金橙
+                heartSecondary: new THREE.Color('#ffcc33'),   // 璨烂香槟金
+                nebulaPrimary: new THREE.Color('#3a0f00'),    // 熔岩暗红
+                nebulaSecondary: new THREE.Color('#ffcccc')   // 暖砂粉白
+            }
+        };
+
+        // ==========================================
+        // 初始化 Three.js 场景骨架
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.03); // 柔和的环境暗角雾
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+        // 拉远相机，让心脏在画面中占比适中，露出大量黑色留白，更显电影感与艺术性
+        camera.position.set(0, 0.6, 8.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); 
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        container.appendChild(renderer.domElement);
+
+        // 控制器设置
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 16;
+        controls.minDistance = 4.5;
+        controls.autoRotate = state.autoRotate;
+        controls.autoRotateSpeed = 0.4;
+        // 限制相机的上下仰角，锁住地平线，保护星盘和爱心的电影画幅
+        controls.maxPolarAngle = Math.PI * 0.58;
+        controls.minPolarAngle = Math.PI * 0.30;
+
+        const clock = new THREE.Clock();
+
+        // ==========================================
+        // 共享材质核心 GLSL 编写 (极致逼真的发光/抖动魔法)
+        // ==========================================
+
+        // 1. 三维经典分形噪声与波浪 FBM 算法 (100% GPU 计算，极度流畅，赋予粒子有机生命纹理)
+        const glslNoiseAndFBM = `
+            // 经典三维伪随机
+            float noise(in vec3 x) {
+                vec3 p = floor(x);
+                vec3 f = fract(x);
+                f = f * f * (3.0 - 2.0 * f);
+                
+                #define n_hash(p) fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123)
+                
+                return mix(
+                    mix(mix(n_hash(p + vec3(0,0,0)), n_hash(p + vec3(1,0,0)), f.x),
+                        mix(n_hash(p + vec3(0,1,0)), n_hash(p + vec3(1,1,0)), f.x), f.y),
+                    mix(mix(n_hash(p + vec3(0,0,1)), n_hash(p + vec3(1,0,1)), f.x),
+                        mix(n_hash(p + vec3(0,1,1)), n_hash(p + vec3(1,1,1)), f.x), f.y), f.z
+                );
+            }
+
+            // 三阶分形布朗运动，用于生成卷曲细腻的纤维结构
+            float fbm(in vec3 p) {
+                float v = 0.0;
+                float a = 0.5;
+                vec3 shift = vec3(100.0);
+                for (int i = 0; i < 3; ++i) {
+                    v += a * noise(p);
+                    p = p * 2.0 + shift;
+                    a *= 0.5;
+                }
+                return v;
+            }
+
+            // 色相转 RGB：用于生成平滑流动的彩虹渐变
+            vec3 hue2rgb(float h) {
+                h = fract(h);
+                vec3 c = abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0;
+                return clamp(c, 0.0, 1.0);
+            }
+        `;
+
+        // 2. 颗粒分明的细腻星尘片元着色器 (Fragment Shader)
+        // 关键：极低的单粒子亮度 + 锐利的中心衰减，依靠高密度粒子自然堆积出体积，
+        // 而非靠单颗过曝。这样在 AdditiveBlending 下才不会糊成一团死白。
+        const fragmentShader = `
+            varying vec3 vColor;
+            varying float vOpacity;
+
+            void main() {
+                // 计算当前点像素到渲染圆盘中心的二维距离
+                vec2 coord = gl_PointCoord - vec2(0.5);
+                float dist = length(coord);
+
+                // 剔除圆形外的无用像素
+                if (dist > 0.5) discard;
+
+                // 锐利的高斯衰减：中心实、边缘快速透明，形成一粒一粒的清晰星尘颗粒感
+                float alpha = exp(-dist * dist * 13.0);
+
+                // 中心提亮形成明亮星核，激发 Bloom 产生炫目的霓虹光晕
+                vec3 finalColor = vColor * (1.0 + alpha * 0.9);
+
+                gl_FragColor = vec4(finalColor, alpha * vOpacity);
+            }
+        `;
+
+        // 3. 心脏螺旋肌纤维顶点着色器 (Vertex Shader)
+        // 该着色器不仅控制心脏搏动，还计算粒子沿着 CPU 预生成的 1000 条螺旋纤维高速流动
+        const heartVertexShader = `
+            uniform float uTime;
+            uniform float uSize;
+            uniform float uFlowSpeed;
+            uniform float uPulseFreq;
+            uniform float uPulseIntensity;
+            uniform float uWarpIntensity;
+            uniform float uRainbow;
+            uniform vec3 uColor;
+            uniform vec3 uColorSecondary;
+
+            attribute float aProgress;      // 粒子在自身纤维上的相对进度 (0-1)
+            attribute float aSpiralAngle;    // 该条螺旋纤维的初始旋转角 v0
+            attribute vec3 aOffset;          // 偏离骨架的微小 3D 位移，用于生成厚实的绒毛体积感
+
+            varying vec3 vColor;
+            varying float vOpacity;
+
+            ${glslNoiseAndFBM}
+
+            // 完美匹配原图胖乎乎厚实感的三维参数心脏方程
+            vec3 getHeartPos(float progress, float v0) {
+                float u = progress * 3.14159265;
+                float v = v0 + 5.0 * u; // 螺旋卷绕频率，越大纤维扭曲越细腻
+                
+                float sinU = sin(u);
+                float x = 1.6 * (sinU * sinU * sinU) * sin(v);
+                float y = 1.35 * cos(u) - 0.5 * cos(2.0 * u) - 0.2 * cos(3.0 * u) - 0.1 * cos(4.0 * u);
+                float z = 1.15 * (sinU * sinU * sinU) * cos(v);
+                
+                // 将心尖向上提 0.355 确保中心视觉平衡
+                return vec3(x, y + 0.35, z);
+            }
+
+            // 心跳双击搏动波
+            float getPulse(float t, float phase) {
+                float normTime = mod(t * uPulseFreq + phase * 0.05, 1.0);
+                float pulse = 0.0;
+                if (normTime < 0.15) {
+                    pulse = sin(normTime / 0.15 * 3.14159) * 0.18;
+                } else if (normTime < 0.32) {
+                    pulse = sin((normTime - 0.15) / 0.17 * 3.14159) * 0.08;
+                }
+                return pulse;
+            }
+
+            // 通过 FBM + 旋转涡流给心肌纤维产生流体模拟般的卷曲水流波纹（参考 WebGL-Fluid-Simulation 的涡旋质感）
+            vec3 heartWarp(vec3 p, float time) {
+                vec3 noiseInput = p * 1.6 + vec3(0.0, time * 0.35, 0.0);
+                float nx = fbm(noiseInput) - 0.5;
+                float ny = fbm(noiseInput + vec3(5.2, 1.3, 2.8)) - 0.5;
+                float nz = fbm(noiseInput + vec3(1.3, 5.2, 8.1)) - 0.5;
+                vec3 turbulence = vec3(nx, ny, nz);
+
+                // 叠加一个绕 Y 轴的涡旋切向流，让整团粒子像流体一样缓缓打旋
+                float swirl = fbm(p * 0.8 + vec3(time * 0.2)) * 6.28318;
+                vec3 vortex = vec3(cos(swirl), 0.0, sin(swirl)) * 0.35;
+
+                return (turbulence + vortex) * uWarpIntensity;
+            }
+
+            void main() {
+                float rnd = fract(sin(aProgress * 431.7 + aSpiralAngle * 91.3) * 43758.5453);
+
+                // A. 沿螺旋心肌纤维平滑流动；用 fract 循环，但在接缝处淡入淡出，杜绝位置突变
+                float animatedProgress = fract(aProgress + uTime * uFlowSpeed);
+                // 接缝淡化系数：在 progress 接近 0 或 1 时透明度归零，让"传送"瞬间不可见，视觉上完全连续
+                float seam = smoothstep(0.0, 0.12, animatedProgress) * smoothstep(1.0, 0.88, animatedProgress);
+
+                // B. 重构骨架坐标
+                vec3 basePos = getHeartPos(animatedProgress, aSpiralAngle);
+
+                // C. 叠加厚度偏移，产生毛茸茸的浓密星尘质感
+                vec3 pos = basePos + aOffset;
+
+                // D. 舒张搏动：仅作用于基础骨架上
+                float pulse = getPulse(uTime, aSpiralAngle);
+                float scale = 1.0 + pulse * uPulseIntensity;
+                pos = pos * scale;
+
+                // E. 三维流场抖动：产生波诡云谲的流体涡旋烟雾感（全程平滑连续）
+                pos += heartWarp(pos, uTime);
+
+                // F. 平滑连续的明暗呼吸（多频正弦叠加，无任何离散跳变）
+                float twinkle = 0.6 + 0.25 * sin(uTime * 2.0 + rnd * 30.0)
+                                    + 0.15 * sin(uTime * 3.7 + rnd * 12.0);
+                // 平滑的"星火"高光：用高次幂正弦得到偶发的柔和闪耀，绝不突变
+                float shimmer = pow(0.5 + 0.5 * sin(uTime * 1.5 + rnd * 50.0), 6.0);
+                vOpacity = twinkle * (0.12 + 0.26 * rnd) * seam + shimmer * 0.4 * seam;
+
+                // G. 高度色彩分层过渡
+                float heightFactor = clamp((basePos.y + 1.25) / 2.5, 0.0, 1.0);
+                vec3 baseColor = mix(uColor, uColorSecondary, heightFactor);
+                vColor = baseColor * (0.75 + 0.6 * rnd);
+
+                // H. 绚烂的流动彩虹：色相随高度、时间与随机相位平滑滚动
+                vec3 rainbow = hue2rgb(heightFactor * 0.4 + uTime * 0.08 + rnd * 0.25 + animatedProgress * 0.3);
+                vColor = mix(vColor, rainbow * 1.3, uRainbow);
+
+                // 转换至投影坐标
+                vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                gl_Position = projectionMatrix * mvPosition;
+
+                // 近大远小衰减（细沙颗粒），尺寸随搏动与柔和高光平滑微涨
+                gl_PointSize = uSize * (18.0 / -mvPosition.z) * (0.85 + pulse * 0.25 + shimmer * 0.6);
+            }
+        `;
+
+        // 4. 厚实涌动星云底座顶点着色器 (Vertex Shader)
+        const nebulaVertexShader = `
+            uniform float uTime;
+            uniform float uSize;
+            uniform float uRotationSpeed;
+            uniform float uWarpIntensity;
+            uniform float uRainbow;
+            uniform vec3 uColor;
+            uniform vec3 uColorSecondary;
+
+            attribute float aRadius;
+            attribute float aPhase;
+            attribute float aYOffset;
+
+            varying vec3 vColor;
+            varying float vOpacity;
+
+            ${glslNoiseAndFBM}
+
+            // 星云重力波涌动
+            vec3 nebulaWarp(vec3 p, float time) {
+                vec3 noiseInput = p * 0.9 + vec3(0.0, time * 0.18, 0.0);
+                float nx = fbm(noiseInput) - 0.5;
+                float ny = fbm(noiseInput + vec3(3.1, 4.5, 1.2)) - 0.5;
+                float nz = fbm(noiseInput + vec3(6.2, 1.1, 7.9)) - 0.5;
+                return vec3(nx, ny, nz) * uWarpIntensity;
+            }
+
+            void main() {
+                // A. 天体差动自转：内快外慢
+                float angularSpeed = (0.42 / (aRadius * 0.55 + 0.35)) * uRotationSpeed;
+                float angle = aPhase + angularSpeed * uTime;
+
+                float x = aRadius * cos(angle);
+                float z = aRadius * sin(angle);
+                float y = -1.95 + aYOffset; // 在心脏底部呈承托姿态
+
+                vec3 pos = vec3(x, y, z);
+
+                // B. 注入三维涌动变形
+                pos += nebulaWarp(pos, uTime);
+
+                // C. 色彩映射：核心高亮亮蓝，边缘深邃冷蓝
+                float radialFactor = clamp((aRadius - 0.4) / 4.1, 0.0, 1.0);
+                vec3 baseColor = mix(uColorSecondary, uColor, radialFactor);
+
+                // 平滑连续的随机明暗呼吸（无离散跳变）
+                float rnd = fract(sin(aPhase * 311.7 + aRadius * 73.1) * 43758.5453);
+                float twinkle = 0.5 + 0.3 * sin(uTime * 2.0 + rnd * 30.0) + 0.2 * sin(uTime * 3.3 + rnd * 11.0);
+                // 平滑的柔和高光闪耀
+                float shimmer = pow(0.5 + 0.5 * sin(uTime * 1.3 + rnd * 60.0), 6.0);
+                vOpacity = twinkle * (0.10 + 0.22 * rnd) * (1.0 - radialFactor * 0.3) + shimmer * 0.45;
+
+                // D. 流动彩虹渐变：沿半径与时间平滑滚动色相
+                vec3 rainbow = hue2rgb(radialFactor * 0.5 + uTime * 0.06 + rnd * 0.2);
+                vColor = mix(baseColor, rainbow * 1.2, uRainbow) + shimmer * vec3(0.25);
+
+                vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                gl_Position = projectionMatrix * mvPosition;
+
+                gl_PointSize = uSize * (17.0 / -mvPosition.z) * (1.0 + shimmer * 0.8);
+            }
+        `;
+
+        // 5. 气旋转弯上升能量柱顶点着色器 (Vertex Shader)
+        // 这一块将产生从底部星云盘旋上升并最终注入心脏底部的完美粒子流
+        const columnVertexShader = `
+            uniform float uTime;
+            uniform float uSize;
+            uniform float uColumnSpeed;
+            uniform vec3 uColorNebula;
+            uniform vec3 uColorHeart;
+
+            attribute float aProgress;
+            attribute float aPhase;
+            attribute float aSeed;
+
+            varying vec3 vColor;
+            varying float vOpacity;
+
+            ${glslNoiseAndFBM}
+
+            void main() {
+                // 纵向流动进度，循环在 (0 - 1)
+                float tNorm = fract(aProgress + uTime * uColumnSpeed);
+
+                // 高度 Y：由星云中心拉伸上升到心尖底部
+                float y = mix(-1.95, -1.32, tNorm);
+
+                // 半径漏斗状收缩：在底部较宽，向上靠近心尖时极速收拢
+                float hashVal = fract(sin(aSeed * 754.123) * 43758.54);
+                float rDisp = (hashVal - 0.5) * 0.25; // 粒子扩散半径
+                float r = mix(1.35, 0.04, pow(tNorm, 1.4)) + rDisp * (1.0 - tNorm);
+
+                // 紧密螺旋扭转 angle
+                float angle = aPhase + tNorm * 16.0 + uTime * 2.5;
+
+                float x = r * cos(angle);
+                float z = r * sin(angle);
+
+                vec3 pos = vec3(x, y, z);
+
+                // 添加螺旋粒子流的微小流体力学扰动
+                vec3 noiseInput = pos * 2.2 + vec3(0.0, uTime * 0.6, 0.0);
+                pos.x += (fbm(noiseInput) - 0.5) * 0.15;
+                pos.z += (fbm(noiseInput + vec3(2.5)) - 0.5) * 0.15;
+
+                // 色彩插值：粒子在底部呈现星云的靛蓝色，升腾进入心尖的一瞬间被其捕获染红
+                vColor = mix(uColorNebula, uColorHeart, pow(tNorm, 1.25));
+
+                // 底部和顶部过渡消隐
+                vOpacity = sin(tNorm * 3.14159) * 0.30;
+
+                vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                gl_Position = projectionMatrix * mvPosition;
+
+                gl_PointSize = uSize * (18.0 / -mvPosition.z);
+            }
+        `;
+
+        // 6. "Na" 字母粒子顶点着色器 (Vertex Shader)
+        // 在心形左右两侧用粒子拼出 Na ❤ Na，带有漂浮、随心跳搏动与闪烁的灵动效果
+        const textVertexShader = `
+            uniform float uTime;
+            uniform float uSize;
+            uniform float uPulseFreq;
+            uniform float uRainbow;
+            uniform vec3 uColor;
+            uniform vec3 uColorSecondary;
+
+            attribute float aSeed;
+            attribute vec3 aCenter;   // 该 Na 字组的中心点，用于围绕自身呼吸缩放
+
+            varying vec3 vColor;
+            varying float vOpacity;
+
+            ${glslNoiseAndFBM}
+
+            float getPulse(float t) {
+                float normTime = mod(t * uPulseFreq, 1.0);
+                float pulse = 0.0;
+                if (normTime < 0.15) {
+                    pulse = sin(normTime / 0.15 * 3.14159) * 0.18;
+                } else if (normTime < 0.32) {
+                    pulse = sin((normTime - 0.15) / 0.17 * 3.14159) * 0.08;
+                }
+                return pulse;
+            }
+
+            void main() {
+                vec3 pos = position;
+
+                // 围绕自身中心随心跳轻微膨胀
+                float pulse = getPulse(uTime);
+                pos = aCenter + (pos - aCenter) * (1.0 + pulse * 0.12);
+
+                // 轻柔漂浮与流体扰动，让字母呼吸般起伏（全程平滑连续）
+                pos.x += sin(uTime * 0.9 + aSeed * 30.0) * 0.04;
+                pos.y += cos(uTime * 1.1 + aSeed * 22.0) * 0.05;
+                pos.z += (fbm(pos * 1.5 + vec3(uTime * 0.3)) - 0.5) * 0.18;
+
+                // 平滑连续的明暗呼吸
+                float twinkle = 0.6 + 0.25 * sin(uTime * 2.5 + aSeed * 50.0) + 0.15 * sin(uTime * 4.1 + aSeed * 17.0);
+                // 平滑的柔和高光，替代离散爆闪
+                float shimmer = pow(0.5 + 0.5 * sin(uTime * 1.8 + aSeed * 40.0), 6.0);
+                vOpacity = twinkle * (0.55 + 0.45 * aSeed) + shimmer * 0.5;
+
+                vec3 baseColor = mix(uColor, uColorSecondary, aSeed);
+                // 流动彩虹渐变
+                vec3 rainbow = hue2rgb(aSeed * 0.4 + uTime * 0.1);
+                vColor = mix(baseColor, rainbow * 1.3, uRainbow) + shimmer * vec3(0.25);
+
+                vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                gl_Position = projectionMatrix * mvPosition;
+
+                gl_PointSize = uSize * (20.0 / -mvPosition.z) * (1.0 + shimmer * 0.7);
+            }
+        `;
+
+        // 7. 背景星空顶点着色器 (Vertex Shader)：营造深空繁星的随机氛围
+        const starVertexShader = `
+            uniform float uTime;
+            uniform float uSize;
+
+            attribute float aSeed;
+
+            varying vec3 vColor;
+            varying float vOpacity;
+
+            void main() {
+                vec3 pos = position;
+
+                // 缓慢明灭的星辰呼吸
+                float twinkle = 0.4 + 0.6 * pow(0.5 + 0.5 * sin(uTime * (0.5 + aSeed * 2.0) + aSeed * 100.0), 3.0);
+                vOpacity = twinkle * (0.25 + 0.55 * aSeed);
+
+                // 冷白到淡蓝的随机星色
+                vColor = mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.9, 0.95), aSeed);
+
+                vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                gl_Position = projectionMatrix * mvPosition;
+
+                gl_PointSize = uSize * (0.6 + aSeed * 1.6) * (70.0 / -mvPosition.z);
+            }
+        `;
+
+
+        // ==========================================
+        // 极高密度粒子几何体 CPU 生成段 (BufferGeometry)
+        // ==========================================
+
+        // 1. 生成螺旋爱心纤维
+        function createHeartGeometry() {
+            const positionsAttr = new Float32Array(TOTAL_HEART_PARTICLES * 3);
+            const progressAttr = new Float32Array(TOTAL_HEART_PARTICLES);
+            const spiralAngleAttr = new Float32Array(TOTAL_HEART_PARTICLES);
+            const offsetAttr = new Float32Array(TOTAL_HEART_PARTICLES * 3);
+
+            const numSpirals = 1000;          // 1000 条主螺旋肌纤维
+            const pointsPerSpiral = 80;        // 每条纤维上 80 个星尘点
+            let index = 0;
+
+            for (let s = 0; s < numSpirals; s++) {
+                const v0 = (s / numSpirals) * Math.PI * 2; // 纤维在圆周上的出发角度
+
+                for (let p = 0; p < pointsPerSpiral; p++) {
+                    const t = p / pointsPerSpiral;
+
+                    // 计算粒子在 CPU 端的基础骨架坐标 (用于生成精确的包围盒，避免 Frustum Culling 裁剪)
+                    const u = t * Math.PI;
+                    const v = v0 + 5.0 * u;
+                    const sinU = Math.sin(u);
+                    const x = 1.6 * (sinU * sinU * sinU) * Math.sin(v);
+                    const y = 1.35 * Math.cos(u) - 0.5 * Math.cos(2 * u) - 0.2 * Math.cos(3 * u) - 0.1 * Math.cos(4 * u) + 0.35;
+                    const z = 1.15 * (sinU * sinU * sinU) * Math.cos(v);
+
+                    positionsAttr[index * 3] = x;
+                    positionsAttr[index * 3 + 1] = y;
+                    positionsAttr[index * 3 + 2] = z;
+
+                    progressAttr[index] = t;
+                    spiralAngleAttr[index] = v0;
+
+                    // 三维极坐标随机点：创造膨胀毛茸茸纤维体积
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos((Math.random() * 2) - 1);
+                    const r = Math.pow(Math.random(), 1.5) * 0.145; // 偏向骨架中心收紧，产生厚度
+
+                    offsetAttr[index * 3] = Math.sin(phi) * Math.cos(theta) * r;
+                    offsetAttr[index * 3 + 1] = Math.sin(phi) * Math.sin(theta) * r;
+                    offsetAttr[index * 3 + 2] = Math.cos(phi) * r;
+
+                    index++;
+                }
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positionsAttr, 3));
+            geometry.setAttribute('aProgress', new THREE.BufferAttribute(progressAttr, 1));
+            geometry.setAttribute('aSpiralAngle', new THREE.BufferAttribute(spiralAngleAttr, 1));
+            geometry.setAttribute('aOffset', new THREE.BufferAttribute(offsetAttr, 3));
+            return geometry;
+        }
+
+        // 2. 生成厚重沸腾星云底座
+        function createNebulaGeometry() {
+            const positionsAttr = new Float32Array(TOTAL_NEBULA_PARTICLES * 3);
+            const radiiAttr = new Float32Array(TOTAL_NEBULA_PARTICLES);
+            const phasesAttr = new Float32Array(TOTAL_NEBULA_PARTICLES);
+            const yOffsetAttr = new Float32Array(TOTAL_NEBULA_PARTICLES);
+
+            for (let i = 0; i < TOTAL_NEBULA_PARTICLES; i++) {
+                // 指数随机半径，向中心靠拢
+                const r = 0.4 + Math.pow(Math.random(), 1.5) * 4.1;
+                const theta = Math.random() * Math.PI * 2;
+                
+                // y轴厚度偏移：中央凸起厚重，外部边缘变薄
+                const yOffset = (Math.random() - 0.5) * 0.82 * Math.exp(-0.4 * (r - 0.4));
+
+                positionsAttr[i * 3] = r * Math.cos(theta);
+                positionsAttr[i * 3 + 1] = -1.95 + yOffset;
+                positionsAttr[i * 3 + 2] = r * Math.sin(theta);
+
+                radiiAttr[i] = r;
+                phasesAttr[i] = theta;
+                yOffsetAttr[i] = yOffset;
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positionsAttr, 3));
+            geometry.setAttribute('aRadius', new THREE.BufferAttribute(radiiAttr, 1));
+            geometry.setAttribute('aPhase', new THREE.BufferAttribute(phasesAttr, 1));
+            geometry.setAttribute('aYOffset', new THREE.BufferAttribute(yOffsetAttr, 1));
+            return geometry;
+        }
+
+        // 3. 生成连接上升能量柱
+        function createColumnGeometry() {
+            const positionsAttr = new Float32Array(TOTAL_COLUMN_PARTICLES * 3);
+            const progressAttr = new Float32Array(TOTAL_COLUMN_PARTICLES);
+            const phaseAttr = new Float32Array(TOTAL_COLUMN_PARTICLES);
+            const seedAttr = new Float32Array(TOTAL_COLUMN_PARTICLES);
+
+            for (let i = 0; i < TOTAL_COLUMN_PARTICLES; i++) {
+                const progress = Math.random();
+                const phase = Math.random() * Math.PI * 2;
+                const seed = Math.random();
+
+                // CPU估算，提供基础包围盒
+                const y = -1.95 + progress * 0.63;
+                const r = 1.35 * (1.0 - progress) + 0.04;
+                const angle = phase + progress * 16.0;
+
+                positionsAttr[i * 3] = r * Math.cos(angle);
+                positionsAttr[i * 3 + 1] = y;
+                positionsAttr[i * 3 + 2] = r * Math.sin(angle);
+
+                progressAttr[i] = progress;
+                phaseAttr[i] = phase;
+                seedAttr[i] = seed;
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positionsAttr, 3));
+            geometry.setAttribute('aProgress', new THREE.BufferAttribute(progressAttr, 1));
+            geometry.setAttribute('aPhase', new THREE.BufferAttribute(phaseAttr, 1));
+            geometry.setAttribute('aSeed', new THREE.BufferAttribute(seedAttr, 1));
+            return geometry;
+        }
+
+        // 4. 通过离屏 Canvas 文字像素采样，生成 "Na" 字母粒子云
+        // 在指定的 (centerX, centerY) 处铺设粒子，宽高由 scale 控制
+        function createTextGeometry(text, particleCount, centerX, centerY, scale) {
+            const cw = 256, ch = 256;
+            const cvs = document.createElement('canvas');
+            cvs.width = cw;
+            cvs.height = ch;
+            const ctx = cvs.getContext('2d');
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 150px Georgia, "Times New Roman", serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, cw / 2, ch / 2);
+
+            const data = ctx.getImageData(0, 0, cw, ch).data;
+
+            // 收集所有被文字点亮的像素坐标
+            const filled = [];
+            for (let y = 0; y < ch; y++) {
+                for (let x = 0; x < cw; x++) {
+                    if (data[(y * cw + x) * 4] > 128) {
+                        filled.push(x, y);
+                    }
+                }
+            }
+            const filledCount = filled.length / 2;
+
+            const positionsAttr = new Float32Array(particleCount * 3);
+            const seedAttr = new Float32Array(particleCount);
+            const centerAttr = new Float32Array(particleCount * 3);
+
+            const aspect = scale;          // 文字平面的世界尺寸
+            for (let i = 0; i < particleCount; i++) {
+                // 随机抽取一个被点亮的像素
+                const pick = Math.floor(Math.random() * filledCount) * 2;
+                const px = filled[pick];
+                const py = filled[pick + 1];
+
+                // 像素坐标映射到世界坐标，并叠加细微抖动让边缘柔和蓬松
+                const jx = (Math.random() - 0.5) * 0.012 * cw;
+                const jy = (Math.random() - 0.5) * 0.012 * ch;
+                const wx = ((px + jx) / cw - 0.5) * aspect + centerX;
+                const wy = -((py + jy) / ch - 0.5) * aspect + centerY;
+                const wz = (Math.random() - 0.5) * 0.25;
+
+                positionsAttr[i * 3] = wx;
+                positionsAttr[i * 3 + 1] = wy;
+                positionsAttr[i * 3 + 2] = wz;
+
+                centerAttr[i * 3] = centerX;
+                centerAttr[i * 3 + 1] = centerY;
+                centerAttr[i * 3 + 2] = 0.0;
+
+                seedAttr[i] = Math.random();
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positionsAttr, 3));
+            geometry.setAttribute('aSeed', new THREE.BufferAttribute(seedAttr, 1));
+            geometry.setAttribute('aCenter', new THREE.BufferAttribute(centerAttr, 3));
+            return geometry;
+        }
+
+        // 5. 生成包裹整个场景的背景繁星
+        function createStarfieldGeometry(count) {
+            const positionsAttr = new Float32Array(count * 3);
+            const seedAttr = new Float32Array(count);
+
+            for (let i = 0; i < count; i++) {
+                // 在一个大球壳上随机撒点
+                const r = 14.0 + Math.random() * 18.0;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos((Math.random() * 2) - 1);
+
+                positionsAttr[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                positionsAttr[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                positionsAttr[i * 3 + 2] = r * Math.cos(phi);
+
+                seedAttr[i] = Math.random();
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positionsAttr, 3));
+            geometry.setAttribute('aSeed', new THREE.BufferAttribute(seedAttr, 1));
+            return geometry;
+        }
+
+
+        // ==========================================
+        // 粒子材质、网格与后期渲染管线集成
+        // ==========================================
+
+        const heartGeo = createHeartGeometry();
+        const nebulaGeo = createNebulaGeometry();
+        const columnGeo = createColumnGeometry();
+
+        const activeTheme = themes[state.theme];
+
+        // 1. 爱心材质与 Points
+        const heartUniforms = {
+            uTime: { value: 0.0 },
+            uSize: { value: state.particleSize },
+            uFlowSpeed: { value: state.heartFlowSpeed },
+            uPulseFreq: { value: state.pulseFreq },
+            uPulseIntensity: { value: state.pulseIntensity },
+            uWarpIntensity: { value: state.warpIntensity },
+            uRainbow: { value: state.rainbow },
+            uColor: { value: activeTheme.heartPrimary.clone() },
+            uColorSecondary: { value: activeTheme.heartSecondary.clone() }
+        };
+
+        const heartMaterial = new THREE.ShaderMaterial({
+            vertexShader: heartVertexShader,
+            fragmentShader: fragmentShader,
+            uniforms: heartUniforms,
+            transparent: true,
+            depthWrite: false, // 彻底关闭深度写入，完美解决点重叠黑边
+            blending: THREE.AdditiveBlending // 极度契合霓虹极光的半透明加法混合
+        });
+
+        const heartPoints = new THREE.Points(heartGeo, heartMaterial);
+        scene.add(heartPoints);
+
+        // 2. 星云底座材质与 Points
+        const nebulaUniforms = {
+            uTime: { value: 0.0 },
+            uSize: { value: state.particleSize },
+            uRotationSpeed: { value: state.nebulaRotation },
+            uWarpIntensity: { value: state.nebulaWarp },
+            uRainbow: { value: state.rainbow },
+            uColor: { value: activeTheme.nebulaPrimary.clone() },
+            uColorSecondary: { value: activeTheme.nebulaSecondary.clone() }
+        };
+
+        const nebulaMaterial = new THREE.ShaderMaterial({
+            vertexShader: nebulaVertexShader,
+            fragmentShader: fragmentShader,
+            uniforms: nebulaUniforms,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+
+        const nebulaPoints = new THREE.Points(nebulaGeo, nebulaMaterial);
+        scene.add(nebulaPoints);
+
+        // 3. 上升能量气旋材质与 Points
+        const columnUniforms = {
+            uTime: { value: 0.0 },
+            uSize: { value: state.particleSize },
+            uColumnSpeed: { value: state.columnSpeed },
+            uColorNebula: { value: activeTheme.nebulaSecondary.clone() }, // 采用星云亮白蓝色作为起始端
+            uColorHeart: { value: activeTheme.heartPrimary.clone() }       // 采用爱心艳红作为顶部捕获端
+        };
+
+        const columnMaterial = new THREE.ShaderMaterial({
+            vertexShader: columnVertexShader,
+            fragmentShader: fragmentShader,
+            uniforms: columnUniforms,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+
+        const columnPoints = new THREE.Points(columnGeo, columnMaterial);
+        scene.add(columnPoints);
+
+        // 4. "Na" 字母粒子云：心形左右各一组，构成 Na ❤ Na
+        const TEXT_PARTICLES = 12000;     // 每个 Na 的粒子数
+        const heartCenterY = 0.5;          // 与心形中心大致对齐
+        const naLeftGeo = createTextGeometry('Na', TEXT_PARTICLES, -3.5, heartCenterY, 2.0);
+        const naRightGeo = createTextGeometry('Na', TEXT_PARTICLES, 3.5, heartCenterY, 2.0);
+
+        const textUniforms = {
+            uTime: { value: 0.0 },
+            uSize: { value: 1.6 },
+            uPulseFreq: { value: state.pulseFreq },
+            uRainbow: { value: state.rainbow },
+            uColor: { value: new THREE.Color('#ff5e8a') },        // 暖粉，呼应心形
+            uColorSecondary: { value: new THREE.Color('#bfe6ff') } // 冰蓝白高光
+        };
+
+        const textMaterial = new THREE.ShaderMaterial({
+            vertexShader: textVertexShader,
+            fragmentShader: fragmentShader,
+            uniforms: textUniforms,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+
+        const naLeftPoints = new THREE.Points(naLeftGeo, textMaterial);
+        const naRightPoints = new THREE.Points(naRightGeo, textMaterial);
+        scene.add(naLeftPoints);
+        scene.add(naRightPoints);
+
+        // 5. 背景繁星
+        const starGeo = createStarfieldGeometry(2500);
+        const starUniforms = {
+            uTime: { value: 0.0 },
+            uSize: { value: 1.0 }
+        };
+        const starMaterial = new THREE.ShaderMaterial({
+            vertexShader: starVertexShader,
+            fragmentShader: fragmentShader,
+            uniforms: starUniforms,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+        const starPoints = new THREE.Points(starGeo, starMaterial);
+        scene.add(starPoints);
+
+
+        // ==========================================
+        // 搭建极致虚幻 Bloom 后期处理通道
+        // ==========================================
+        const renderScene = new RenderPass(scene, camera);
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            state.bloomStrength,
+            state.bloomRadius,
+            0.18                 // 适中阈值：明亮处泛起炫目柔光，又不至于全屏糊白
+        );
+
+        const composer = new EffectComposer(renderer);
+        composer.addPass(renderScene);
+        composer.addPass(bloomPass);
+
+
+        // ==========================================
+        // 每秒 60 帧高性能动态渲染环
+        // ==========================================
+        let isLoaderRemoved = false;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const elapsedTime = clock.getElapsedTime();
+
+            // 推进所有着色器的动态计算时间 uTime
+            heartUniforms.uTime.value = elapsedTime;
+            nebulaUniforms.uTime.value = elapsedTime;
+            columnUniforms.uTime.value = elapsedTime;
+            textUniforms.uTime.value = elapsedTime;
+            starUniforms.uTime.value = elapsedTime;
+
+            // 航行与自转缓动更新
+            controls.update();
+
+            // 合成渲染
+            composer.render();
+
+            // 丝滑去掉 Loading UI
+            if (!isLoaderRemoved && elapsedTime > 0.4) {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                }, 1200);
+                isLoaderRemoved = true;
+            }
+        }
+
+        animate();
+
+
+        // ==========================================
+        // 现代化滑块面板参数深度双向绑定
+        // ==========================================
+
+        const guiPanel = document.getElementById('guiPanel');
+        const openGuiBtn = document.getElementById('openGuiBtn');
+        const closeGui = document.getElementById('closeGui');
+
+        // 折叠面板交互
+        closeGui.addEventListener('click', () => {
+            guiPanel.classList.add('collapsed');
+            openGuiBtn.style.display = 'flex';
+        });
+
+        openGuiBtn.addEventListener('click', () => {
+            guiPanel.classList.remove('collapsed');
+            openGuiBtn.style.display = 'none';
+        });
+
+        // 1. 心肌肌纤维流动速度
+        const heartFlowSpeedInput = document.getElementById('heartFlowSpeed');
+        const heartFlowSpeedVal = document.getElementById('heartFlowSpeedVal');
+        heartFlowSpeedInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.heartFlowSpeed = val;
+            heartUniforms.uFlowSpeed.value = val;
+            heartFlowSpeedVal.innerText = val.toFixed(3);
+        });
+
+        // 2. 心脏跳动频率
+        const pulseFreqInput = document.getElementById('pulseFreq');
+        const pulseFreqVal = document.getElementById('pulseFreqVal');
+        pulseFreqInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.pulseFreq = val;
+            heartUniforms.uPulseFreq.value = val;
+            textUniforms.uPulseFreq.value = val;
+            pulseFreqVal.innerText = val.toFixed(2) + ' Hz';
+        });
+
+        // 3. 心脏振幅
+        const pulseIntensityInput = document.getElementById('pulseIntensity');
+        const pulseIntensityVal = document.getElementById('pulseIntensityVal');
+        pulseIntensityInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.pulseIntensity = val;
+            heartUniforms.uPulseIntensity.value = val;
+            pulseIntensityVal.innerText = val.toFixed(2);
+        });
+
+        // 4. 心肌抖动纤维
+        const warpIntensityInput = document.getElementById('warpIntensity');
+        const warpIntensityVal = document.getElementById('warpIntensityVal');
+        warpIntensityInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.warpIntensity = val;
+            heartUniforms.uWarpIntensity.value = val;
+            warpIntensityVal.innerText = val.toFixed(2);
+        });
+
+        // 5. 全局粒子大小
+        const particleSizeInput = document.getElementById('particleSize');
+        const particleSizeVal = document.getElementById('particleSizeVal');
+        particleSizeInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.particleSize = val;
+            heartUniforms.uSize.value = val;
+            nebulaUniforms.uSize.value = val;
+            columnUniforms.uSize.value = val;
+            textUniforms.uSize.value = val + 0.2; // 字母略大，保证清晰可读
+            particleSizeVal.innerText = val.toFixed(1);
+        });
+
+        // 6. 星云底座抖动涌动
+        const nebulaWarpInput = document.getElementById('nebulaWarp');
+        const nebulaWarpVal = document.getElementById('nebulaWarpVal');
+        nebulaWarpInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.nebulaWarp = val;
+            nebulaUniforms.uWarpIntensity.value = val;
+            nebulaWarpVal.innerText = val.toFixed(2);
+        });
+
+        // 7. 星云自旋
+        const nebulaRotationInput = document.getElementById('nebulaRotation');
+        const nebulaRotationVal = document.getElementById('nebulaRotationVal');
+        nebulaRotationInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.nebulaRotation = val;
+            nebulaUniforms.uRotationSpeed.value = val;
+            nebulaRotationVal.innerText = val.toFixed(1);
+        });
+
+        // 8. 气旋流速
+        const columnSpeedInput = document.getElementById('columnSpeed');
+        const columnSpeedVal = document.getElementById('columnSpeedVal');
+        columnSpeedInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.columnSpeed = val;
+            columnUniforms.uColumnSpeed.value = val;
+            columnSpeedVal.innerText = val.toFixed(2);
+        });
+
+        // 9. UnrealBloom 辉光能量
+        const bloomStrengthInput = document.getElementById('bloomStrength');
+        const bloomStrengthVal = document.getElementById('bloomStrengthVal');
+        bloomStrengthInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.bloomStrength = val;
+            bloomPass.strength = val;
+            bloomStrengthVal.innerText = val.toFixed(1);
+        });
+
+        // 10. UnrealBloom 辉光扩散半径
+        const bloomRadiusInput = document.getElementById('bloomRadius');
+        const bloomRadiusVal = document.getElementById('bloomRadiusVal');
+        bloomRadiusInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.bloomRadius = val;
+            bloomPass.radius = val;
+            bloomRadiusVal.innerText = val.toFixed(2);
+        });
+
+        // 彩虹流动绚烂度
+        const rainbowInput = document.getElementById('rainbow');
+        const rainbowVal = document.getElementById('rainbowVal');
+        rainbowInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.rainbow = val;
+            heartUniforms.uRainbow.value = val;
+            nebulaUniforms.uRainbow.value = val;
+            textUniforms.uRainbow.value = val;
+            rainbowVal.innerText = val.toFixed(2);
+        });
+
+        // 11. 自转巡航观赏模式
+        const autoRotateInput = document.getElementById('autoRotate');
+        autoRotateInput.addEventListener('change', (e) => {
+            const checked = e.target.checked;
+            state.autoRotate = checked;
+            controls.autoRotate = checked;
+        });
+
+        // 12. 星空主题切换
+        const presetBtns = document.querySelectorAll('.preset-btn');
+        presetBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                presetBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                const themeName = btn.getAttribute('data-preset');
+                state.theme = themeName;
+
+                const theme = themes[themeName];
+                
+                // 30 帧色值平滑过渡动画，切换色彩时有呼吸变色的华丽仪式感
+                let count = 0;
+                const steps = 30;
+                const interval = 16; 
+                
+                const heartStartCol = heartUniforms.uColor.value.clone();
+                const heartStartColSec = heartUniforms.uColorSecondary.value.clone();
+                const nebStartCol = nebulaUniforms.uColor.value.clone();
+                const nebStartColSec = nebulaUniforms.uColorSecondary.value.clone();
+                const colStartColNeb = columnUniforms.uColorNebula.value.clone();
+                const colStartColHeart = columnUniforms.uColorHeart.value.clone();
+                const textStartCol = textUniforms.uColor.value.clone();
+                const textStartColSec = textUniforms.uColorSecondary.value.clone();
+
+                const transition = setInterval(() => {
+                    count++;
+                    const ratio = count / steps;
+
+                    heartUniforms.uColor.value.lerpVectors(heartStartCol, theme.heartPrimary, ratio);
+                    heartUniforms.uColorSecondary.value.lerpVectors(heartStartColSec, theme.heartSecondary, ratio);
+                    
+                    nebulaUniforms.uColor.value.lerpVectors(nebStartCol, theme.nebulaPrimary, ratio);
+                    nebulaUniforms.uColorSecondary.value.lerpVectors(nebStartColSec, theme.nebulaSecondary, ratio);
+
+                    columnUniforms.uColorNebula.value.lerpVectors(colStartColNeb, theme.nebulaSecondary, ratio);
+                    columnUniforms.uColorHeart.value.lerpVectors(colStartColHeart, theme.heartPrimary, ratio);
+
+                    textUniforms.uColor.value.lerpVectors(textStartCol, theme.heartSecondary, ratio);
+                    textUniforms.uColorSecondary.value.lerpVectors(textStartColSec, theme.nebulaSecondary, ratio);
+
+                    if (count >= steps) {
+                        clearInterval(transition);
+                    }
+                }, interval);
+            });
+        });
+
+
+        // ==========================================
+        // 自动视口宽度重绘
+        // ==========================================
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>
